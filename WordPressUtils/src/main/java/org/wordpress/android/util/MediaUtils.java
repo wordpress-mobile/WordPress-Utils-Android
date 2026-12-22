@@ -227,8 +227,8 @@ public class MediaUtils {
                 input = connection.getInputStream();
             }
 
-            String fileName = getFilenameFromURI(context, imageUri);
-            if (TextUtils.isEmpty(fileName)) {
+            String fileName = getSafeFileName(getFilenameFromURI(context, imageUri));
+            if (fileName == null) {
                 fileName = generateTimeStampedFileName(mimeType);
             }
 
@@ -254,7 +254,24 @@ public class MediaUtils {
         return null;
     }
 
-    private static File getUniqueCacheFileForName(String fileName, File cacheDir, String mimeType) {
+    /**
+     * The display name comes from the app that provides the media, so only a plain file name is usable.
+     *
+     * @return the last path segment of the display name, or null if it isn't a usable file name
+     */
+    private static @Nullable String getSafeFileName(@Nullable String displayName) {
+        if (displayName == null) {
+            return null;
+        }
+        String name = new File(displayName).getName();
+        if (name.trim().isEmpty() || name.equals(".") || name.equals("..")) {
+            return null;
+        }
+        return name;
+    }
+
+    private static File getUniqueCacheFileForName(String fileName, File cacheDir, String mimeType)
+            throws IOException {
         File file = new File(cacheDir, fileName);
 
         while (file.exists()) {
@@ -275,6 +292,9 @@ public class MediaUtils {
                 fileName = generateTimeStampedFileName(mimeType);
             }
             file = new File(cacheDir, fileName);
+        }
+        if (cacheDir == null || !cacheDir.getCanonicalFile().equals(file.getCanonicalFile().getParentFile())) {
+            throw new IOException("The file name resolves outside the cache directory");
         }
         return file;
     }
